@@ -1,13 +1,19 @@
 <template>
   <div class="app-container">
     <header class="header">
-      <div class="logo">🍃 匿名忏悔室</div>
+      <div class="logo">🍃 匿名忏悔室 & 许愿瓶</div>
       <nav class="nav">
         <router-link to="/" class="nav-link" :class="{ active: $route.path === '/' }">
           首页
         </router-link>
         <router-link to="/confess" class="nav-link" :class="{ active: $route.path === '/confess' }">
           倾诉秘密
+        </router-link>
+        <router-link to="/wish" class="nav-link" :class="{ active: $route.path === '/wish' }">
+          许下心愿
+        </router-link>
+        <router-link to="/wish-wall" class="nav-link" :class="{ active: $route.path === '/wish-wall' }">
+          愿望墙
         </router-link>
       </nav>
     </header>
@@ -19,7 +25,7 @@
       </router-view>
     </main>
     <footer class="footer">
-      <p>每一个秘密都值得被宽恕 💜</p>
+      <p>每一个秘密都值得被宽恕，每一个愿望都值得被祝福 💜</p>
     </footer>
   </div>
 </template>

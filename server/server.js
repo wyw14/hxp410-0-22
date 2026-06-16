@@ -9,6 +9,8 @@ const PORT = 41122;
 
 const DATA_DIR = path.join(__dirname, 'data');
 const SECRETS_FILE = path.join(DATA_DIR, 'secrets.json');
+const WISHES_FILE = path.join(DATA_DIR, 'wishes.json');
+const BLESSINGS_FILE = path.join(DATA_DIR, 'blessings.json');
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -16,6 +18,14 @@ if (!fs.existsSync(DATA_DIR)) {
 
 if (!fs.existsSync(SECRETS_FILE)) {
   fs.writeFileSync(SECRETS_FILE, JSON.stringify([]));
+}
+
+if (!fs.existsSync(WISHES_FILE)) {
+  fs.writeFileSync(WISHES_FILE, JSON.stringify([]));
+}
+
+if (!fs.existsSync(BLESSINGS_FILE)) {
+  fs.writeFileSync(BLESSINGS_FILE, JSON.stringify([]));
 }
 
 app.use(cors());
@@ -28,6 +38,24 @@ function readSecrets() {
 
 function writeSecrets(secrets) {
   fs.writeFileSync(SECRETS_FILE, JSON.stringify(secrets, null, 2));
+}
+
+function readWishes() {
+  const data = fs.readFileSync(WISHES_FILE, 'utf8');
+  return JSON.parse(data);
+}
+
+function writeWishes(wishes) {
+  fs.writeFileSync(WISHES_FILE, JSON.stringify(wishes, null, 2));
+}
+
+function readBlessings() {
+  const data = fs.readFileSync(BLESSINGS_FILE, 'utf8');
+  return JSON.parse(data);
+}
+
+function writeBlessings(blessings) {
+  fs.writeFileSync(BLESSINGS_FILE, JSON.stringify(blessings, null, 2));
 }
 
 app.post('/api/secrets', (req, res) => {
@@ -85,6 +113,122 @@ app.get('/api/secrets/random', (req, res) => {
     });
   } catch (error) {
     console.error('获取随机秘密时出错:', error);
+    res.status(500).json({ error: '服务器内部错误' });
+  }
+});
+
+app.post('/api/wishes', (req, res) => {
+  try {
+    const { content, isPublic } = req.body;
+
+    if (!content || !content.trim()) {
+      return res.status(400).json({ error: '愿望内容不能为空' });
+    }
+
+    const wishes = readWishes();
+    const newWish = {
+      id: uuidv4(),
+      content: content.trim(),
+      isPublic: isPublic !== false,
+      blessingCount: 0,
+      createdAt: new Date().toISOString()
+    };
+
+    wishes.push(newWish);
+    writeWishes(wishes);
+
+    res.json({
+      success: true,
+      message: newWish.isPublic ? '你的愿望已放入愿望墙，愿它被温柔以待' : '你的愿望已被私密保存，愿它早日实现',
+      wish: newWish
+    });
+  } catch (error) {
+    console.error('保存愿望时出错:', error);
+    res.status(500).json({ error: '服务器内部错误' });
+  }
+});
+
+app.get('/api/wishes/public', (req, res) => {
+  try {
+    const wishes = readWishes();
+    const publicWishes = wishes
+      .filter(w => w.isPublic)
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .map(w => ({
+        id: w.id,
+        content: w.content,
+        blessingCount: w.blessingCount,
+        createdAt: w.createdAt
+      }));
+
+    res.json({
+      wishes: publicWishes
+    });
+  } catch (error) {
+    console.error('获取公开愿望时出错:', error);
+    res.status(500).json({ error: '服务器内部错误' });
+  }
+});
+
+app.post('/api/wishes/:id/blessings', (req, res) => {
+  try {
+    const { id } = req.params;
+    const { content } = req.body;
+
+    if (!content || !content.trim()) {
+      return res.status(400).json({ error: '祝福内容不能为空' });
+    }
+
+    const wishes = readWishes();
+    const wishIndex = wishes.findIndex(w => w.id === id);
+
+    if (wishIndex === -1) {
+      return res.status(404).json({ error: '愿望不存在' });
+    }
+
+    if (!wishes[wishIndex].isPublic) {
+      return res.status(403).json({ error: '私密愿望不能送祝福' });
+    }
+
+    const blessings = readBlessings();
+    const newBlessing = {
+      id: uuidv4(),
+      wishId: id,
+      content: content.trim(),
+      createdAt: new Date().toISOString()
+    };
+
+    blessings.push(newBlessing);
+    writeBlessings(blessings);
+
+    wishes[wishIndex].blessingCount += 1;
+    writeWishes(wishes);
+
+    res.json({
+      success: true,
+      message: '你的祝福已送达',
+      blessing: newBlessing,
+      blessingCount: wishes[wishIndex].blessingCount
+    });
+  } catch (error) {
+    console.error('送祝福时出错:', error);
+    res.status(500).json({ error: '服务器内部错误' });
+  }
+});
+
+app.get('/api/wishes/:id/blessings', (req, res) => {
+  try {
+    const { id } = req.params;
+    const blessings = readBlessings();
+    const wishBlessings = blessings
+      .filter(b => b.wishId === id)
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    res.json({
+      blessings: wishBlessings
+    });
+  } catch (error) {
+    console.error('获取祝福列表时出错:', error);
     res.status(500).json({ error: '服务器内部错误' });
   }
 });

@@ -3,11 +3,15 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
 import Home from './views/Home.vue'
 import Confess from './views/Confess.vue'
+import Wish from './views/Wish.vue'
+import WishWall from './views/WishWall.vue'
 import './style.css'
 
 const routes = [
   { path: '/', component: Home },
-  { path: '/confess', component: Confess }
+  { path: '/confess', component: Confess },
+  { path: '/wish', component: Wish },
+  { path: '/wish-wall', component: WishWall }
 ]
 
 const router = createRouter({
