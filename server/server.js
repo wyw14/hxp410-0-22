@@ -151,13 +151,20 @@ app.post('/api/wishes', (req, res) => {
 app.get('/api/wishes/public', (req, res) => {
   try {
     const wishes = readWishes();
+    const blessings = readBlessings();
+
+    const blessingCountMap = {};
+    blessings.forEach(b => {
+      blessingCountMap[b.wishId] = (blessingCountMap[b.wishId] || 0) + 1;
+    });
+
     const publicWishes = wishes
       .filter(w => w.isPublic)
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       .map(w => ({
         id: w.id,
         content: w.content,
-        blessingCount: w.blessingCount,
+        blessingCount: blessingCountMap[w.id] || 0,
         createdAt: w.createdAt
       }));
 
@@ -180,13 +187,13 @@ app.post('/api/wishes/:id/blessings', (req, res) => {
     }
 
     const wishes = readWishes();
-    const wishIndex = wishes.findIndex(w => w.id === id);
+    const wish = wishes.find(w => w.id === id);
 
-    if (wishIndex === -1) {
+    if (!wish) {
       return res.status(404).json({ error: '愿望不存在' });
     }
 
-    if (!wishes[wishIndex].isPublic) {
+    if (!wish.isPublic) {
       return res.status(403).json({ error: '私密愿望不能送祝福' });
     }
 
@@ -201,14 +208,13 @@ app.post('/api/wishes/:id/blessings', (req, res) => {
     blessings.push(newBlessing);
     writeBlessings(blessings);
 
-    wishes[wishIndex].blessingCount += 1;
-    writeWishes(wishes);
+    const newBlessingCount = blessings.filter(b => b.wishId === id).length;
 
     res.json({
       success: true,
       message: '你的祝福已送达',
       blessing: newBlessing,
-      blessingCount: wishes[wishIndex].blessingCount
+      blessingCount: newBlessingCount
     });
   } catch (error) {
     console.error('送祝福时出错:', error);
@@ -219,6 +225,18 @@ app.post('/api/wishes/:id/blessings', (req, res) => {
 app.get('/api/wishes/:id/blessings', (req, res) => {
   try {
     const { id } = req.params;
+
+    const wishes = readWishes();
+    const wish = wishes.find(w => w.id === id);
+
+    if (!wish) {
+      return res.status(404).json({ error: '愿望不存在' });
+    }
+
+    if (!wish.isPublic) {
+      return res.status(403).json({ error: '私密愿望不能查看祝福' });
+    }
+
     const blessings = readBlessings();
     const wishBlessings = blessings
       .filter(b => b.wishId === id)
